@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>PDI Strategic Portal | Dewey University</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --blue: #004581; --gold: #d4af37; --light-bg: #f8fafc; --white: #ffffff; }
+        body { font-family: 'Inter', sans-serif; background: var(--light-bg); margin: 0; color: #1e293b; }
+        
+        .navbar { background: var(--blue); color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .nav-buttons { display: flex; gap: 10px; }
+        .btn-tab { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 500; transition: 0.3s; }
+        .btn-tab.active { background: var(--gold); color: var(--blue); border-color: var(--gold); }
+
+        .filters-bar { background: var(--white); padding: 1.5rem; border-bottom: 4px solid var(--gold); display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; }
+        .filter-item { display: flex; flex-direction: column; gap: 5px; }
+        .filter-item label { font-size: 0.65rem; font-weight: 700; color: var(--blue); text-transform: uppercase; }
+        select { padding: 10px; border-radius: 8px; border: 1.5px solid #e2e8f0; min-width: 180px; font-weight: 600; color: var(--blue); }
+
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 1rem; }
+        .section-title { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 700; color: var(--blue); margin: 2rem 0 1rem; padding-left: 10px; border-left: 5px solid var(--gold); }
+        
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+        
+        /* Estilo de Tarjetas de Estrategia */
+        .strat-card { background: var(--white); border-radius: 12px; padding: 1.2rem; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .strat-header { font-size: 0.75rem; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 6px; }
+        .strat-content { background: #f1f5f9; padding: 0.8rem; border-radius: 8px; font-size: 0.95rem; line-height: 1.4; color: #334155; }
+        
+        .progress-card { background: var(--white); padding: 1.5rem; border-radius: 12px; border-top: 5px solid var(--blue); box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .val-big { font-size: 2.5rem; font-weight: 800; color: #0f172a; margin: 0.5rem 0; }
+        .bar-outer { background: #e2e8f0; height: 10px; border-radius: 5px; overflow: hidden; margin: 10px 0; }
+        .bar-inner { height: 100%; background: var(--blue); transition: width 1s ease-out; }
+
+        .alert-zone { background: #fff1f2; border: 2px solid #f43f5e; border-radius: 12px; padding: 1.5rem; margin-top: 2rem; color: #be123c; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <div style="font-weight: 800; font-size: 1.1rem;">DEWEY PDI STRATEGIC</div>
+        <div class="nav-buttons">
+            <button class="btn-tab active" onclick="setEje('1. Sustentabilidad y Rentabilidad', this)">Sustentabilidad</button>
+            <button class="btn-tab" onclick="setEje('2. Efectividad Académica', this)">Académica</button>
+            <button class="btn-tab" onclick="setEje('3. Valor Agregado Estudiantil', this)">Valor Agregado</button>
+        </div>
+    </nav>
+
+    <div class="filters-bar">
+        <div class="filter-item"><label>Centro</label><select id="sel-campus" onchange="updateSub()"></select></div>
+        <div class="filter-item"><label>Trimestre</label><select id="sel-trim" onchange="updateSub()"></select></div>
+        <div class="filter-item"><label>Programa en Evaluación</label><select id="sel-prog" onchange="render()"></select></div>
+    </div>
+
+    <div class="container" id="dashboard-content"></div>
+
+    <script>
+        const API = "https://script.google.com/macros/s/AKfycby1x8fOONm7ePekgRzLL8sxi1M-F4lEdJ_pVpKkPoaKvAdmRMU0MLJfoH0Ofghy7xl9/exec";
+        let db = {}; let currentEje = '1. Sustentabilidad y Rentabilidad';
+
+        async function init() {
+            const r = await fetch(API);
+            db = await r.json();
+            updateCampusList();
+        }
+
+        function setEje(name, btn) {
+            currentEje = name;
+            document.querySelectorAll('.btn-tab').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            updateCampusList();
+        }
+
+        function updateCampusList() {
+            const campus = [...new Set(db[currentEje].map(f => f['Centro Universitario']))];
+            document.getElementById('sel-campus').innerHTML = campus.map(c => `<option value="${c}">${c}</option>`).join('');
+            updateSub();
+        }
+
+        function updateSub() {
+            const campus = document.getElementById('sel-campus').value;
+            const filasCampus = db[currentEje].filter(f => f['Centro Universitario'] === campus);
+            
+            // Actualizar Trimestres
+            const trims = [...new Set(filasCampus.map(f => f['Trimestre'] || 'Q1'))];
+            const selTrim = document.getElementById('sel-trim');
+            const prevTrim = selTrim.value;
+            selTrim.innerHTML = trims.map(t => `<option value="${t}">${t}</option>`).join('');
+            if (trims.includes(prevTrim)) selTrim.value = prevTrim;
+
+            // Actualizar Programas basados en el campus y trimestre
+            const trimActual = selTrim.value;
+            const progs = [...new Set(filasCampus.filter(f => (f['Trimestre'] || 'Q1') === trimActual).map(f => f['Programa en Evaluación'] || 'General'))];
+            document.getElementById('sel-prog').innerHTML = `<option value="TODOS">-- Todos los Programas --</option>` + progs.map(p => `<option value="${p}">${p}</option>`).join('');
+            
+            render();
+        }
+
+        function render() {
+            const campus = document.getElementById('sel-campus').value;
+            const trim = document.getElementById('sel-trim').value;
+            const prog = document.getElementById('sel-prog').value;
+            const content = document.getElementById('dashboard-content');
+            
+            let filas = db[currentEje].filter(f => f['Centro Universitario'] === campus && (f['Trimestre'] || 'Q1') === trim);
+            if (prog !== "TODOS") filas = filas.filter(f => f['Programa en Evaluación'] === prog);
+
+            let data = {};
+            filas.forEach(f => {
+                Object.keys(f).forEach(k => {
+                    if (typeof f[k] === 'number') data[k] = (data[k] || 0) + f[k];
+                    else if (f[k]) data[k] = data[k] ? data[k] + " • " + f[k] : f[k];
+                });
+            });
+
+            content.innerHTML = `
+                <div class="section-title"><i class="fa-solid fa-chart-pie"></i> Métricas Consolidadas</div>
+                <div class="kpi-grid" id="metrics-grid"></div>
+                <div class="section-title"><i class="fa-solid fa-lightbulb"></i> Iniciativas y Estrategia</div>
+                <div class="kpi-grid" id="strat-grid"></div>
+                <div id="alert-panel"></div>
+            `;
+
+            Object.keys(data).forEach(key => {
+                const val = data[key];
+                if (['ID_Registro', 'Centro Universitario', 'Trimestre', 'Fecha de Actualización', 'Programa en Evaluación'].includes(key)) return;
+
+                if (typeof val === 'number') {
+                    const meta = data[key.replace('Real', 'Meta')] || (key.includes('%') ? 100 : 1000);
+                    const p = Math.min((val/meta)*100, 100);
+                    document.getElementById('metrics-grid').innerHTML += `
+                        <div class="progress-card">
+                            <div class="strat-header">${key}</div>
+                            <div class="val-big">${val.toLocaleString()}${key.includes('%') ? '%' : ''}</div>
+                            <div class="bar-outer"><div class="bar-inner" style="width:${p}%"></div></div>
+                            <div style="font-size:0.75rem; font-weight:700; color:var(--blue)">OBJETIVO: ${meta.toLocaleString()}</div>
+                        </div>`;
+                } else if (key.toLowerCase().includes('alerta')) {
+                    document.getElementById('alert-panel').innerHTML = `<div class="alert-zone"><i class="fa-solid fa-circle-exclamation"></i> ALERTA: ${val}</div>`;
+                } else {
+                    document.getElementById('strat-grid').innerHTML += `
+                        <div class="strat-card">
+                            <div class="strat-header"><i class="fa-solid fa-check-double" style="color:var(--gold)"></i> ${key}</div>
+                            <div class="strat-content">${val}</div>
+                        </div>`;
+                }
+            });
+        }
+        init();
+    </script>
+</body>
+</html>
